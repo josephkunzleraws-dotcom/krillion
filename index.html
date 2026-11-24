@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Krillion clone · the daily dive</title>
+  <meta name="description" content="Unofficial clone of Krillion. Seven prompts a day. Rare answers sink deeper." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1c33'/%3E%3Crect x='2' y='8' width='12' height='3' fill='%23e23b4a'/%3E%3Crect x='4' y='6' width='8' height='2' fill='%23f4fbff'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="scene" id="scene">
+    <div class="sky">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="cloud cloud-a" aria-hidden="true"></div>
+      <div class="cloud cloud-b" aria-hidden="true"></div>
+      <div class="cloud cloud-c" aria-hidden="true"></div>
+      <header class="topbar">
+        <button type="button" id="menu-btn" class="icon-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+      </header>
+      <div class="hero">
+        <h1 class="logo">Krillion</h1>
+        <p class="subtitle">The daily dive</p>
+        <p class="tagline">7 prompts · 25 seconds each · rarer answers sink deeper</p>
+        <p class="fan">Unofficial fan clone</p>
+      </div>
+      <svg class="boat" viewBox="0 0 88 48" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="18" y="4" width="2" height="24" fill="#1b2430"/>
+        <rect x="20" y="4" width="12" height="8" fill="#e23b4a"/>
+        <rect x="30" y="14" width="22" height="14" fill="#243044"/>
+        <rect x="33" y="17" width="6" height="5" fill="#b7e6fb"/>
+        <rect x="42" y="17" width="6" height="5" fill="#8fd0ee"/>
+        <rect x="14" y="28" width="60" height="8" fill="#1c2738"/>
+        <rect x="14" y="30" width="60" height="2" fill="#e23b4a"/>
+        <rect x="8" y="36" width="72" height="6" fill="#121a28"/>
+        <rect x="16" y="42" width="56" height="3" fill="#0c1320"/>
+      </svg>
+    </div>
+    <div class="sea">
+      <div class="waves" aria-hidden="true"></div>
+      <svg class="home-krill" viewBox="0 0 24 12" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="4" width="12" height="4" fill="#ff5d73"/>
+        <rect x="2" y="5" width="2" height="2" fill="#ff8fa0"/>
+        <rect x="16" y="3" width="4" height="2" fill="#ff5d73"/>
+        <rect x="16" y="7" width="4" height="2" fill="#ff5d73"/>
+        <rect x="8" y="5" width="2" height="2" fill="#1b2430"/>
+      </svg>
+      <nav id="menu" class="menu" hidden>
+        <div class="menu-card">
+          <div class="menu-head">
+            <h2>Menu</h2>
+            <button type="button" id="menu-close" class="text-btn">Close</button>
+          </div>
+          <button type="button" data-action="daily">Dive in</button>
+          <button type="button" data-action="practice">Practice dive</button>
+          <a href="https://krillion.io/" target="_blank" rel="noreferrer">Official game</a>
+        </div>
+      </nav>
+      <main id="app" class="panel"></main>
+      <p class="credit">A homemade clone for fun. The real dive lives at krillion.io. Answer lists here are short and original.</p>
+    </div>
+  </div>
+  <script src="js/game.js"></script>
+</body>
+</html>
