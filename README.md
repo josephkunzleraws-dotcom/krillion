@@ -1,25 +1,28 @@
-# Krillion clone
+# Overlap
 
-A small unofficial browser clone of [Krillion](https://krillion.io/), the daily dive where rarer answers sink you deeper.
+A daily solo game. Everyone gets the same seven category pairs. You have 30 seconds to name one thing that fits both. Rarer answers score more. Scores are saved, and each finished run has a link you can send.
 
-This is a fan project. It is not the official game, and it does not use Krillion’s prompts, answer lists, or art.
-
-## Play
-
-Open `index.html` in a browser, or serve the folder:
+## Run
 
 ```bash
-python3 -m http.server 8080
+npm install
+npm run build
+go run ./cmd/overlap
 ```
 
-Then visit `http://localhost:8080`.
+Open http://127.0.0.1:8080.
 
-## Rules
+For UI work, run the API with `go run ./cmd/overlap` and the Vite dev server with `npm run dev`. Vite proxies `/api` to port 8080.
 
-- Seven prompts, the same set for everyone on a given day.
-- You get a short countdown, then 25 seconds to name one thing.
-- The first accepted answer locks the prompt. A miss can be retried until the clock runs out.
-- Rarer answers score more. Each point is 10 metres. 700 points is the trench.
-- One scored dive per day is saved in this browser. Practice dives are unlimited and are not saved as the daily.
+The database file is `data/overlap.db`. Set `OVERLAP_DB` and `PORT` to move them.
 
-Answers come from a short homemade list, so plenty of real-world answers will miss. That is expected.
+## Server
+
+Grading and the answer list live in the Go server. The browser only receives the two categories, then the result for the answer you just submitted.
+
+A Docker image serves the built page and the API from one binary:
+
+```bash
+docker build -t overlap .
+docker run --rm -p 8080:8080 -v overlap-data:/data overlap
+```
