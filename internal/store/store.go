@@ -90,6 +90,21 @@ func Open(path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+func (s *Store) Rename(code, name string) error {
+	res, err := s.db.Exec(`UPDATE runs SET name = ? WHERE code = ?`, name, code)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) Create(code, name, day string, prompts []game.Prompt) (Run, error) {
 	ids := make([]string, len(prompts))
 	for i, prompt := range prompts {

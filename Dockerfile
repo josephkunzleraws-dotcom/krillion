@@ -15,7 +15,8 @@ COPY internal ./internal
 COPY --from=web /src/cmd/overlap/dist ./cmd/overlap/dist
 RUN CGO_ENABLED=0 go build -o /overlap ./cmd/overlap
 
-FROM scratch
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates && mkdir -p /data
 COPY --from=build /overlap /overlap
 ENV PORT=8080
 ENV OVERLAP_DB=/data/overlap.db

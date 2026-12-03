@@ -30,6 +30,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/today", s.today)
 	mux.HandleFunc("POST /api/runs", s.create)
 	mux.HandleFunc("GET /api/runs/{code}", s.get)
+	mux.HandleFunc("POST /api/runs/{code}/name", s.rename)
 	mux.HandleFunc("POST /api/runs/{code}/answers", s.answer)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
@@ -86,6 +87,38 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, err)
 		return
 	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, run)
+}
+
+func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, errors.New("send a name"))
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if name == "" {
+		name = "Player"
+	}
+	if utf8.RuneCountInString(name) > 24 {
+		writeError(w, http.StatusBadRequest, errors.New("name is too long"))
+		return
+	}
+	code := r.PathValue("code")
+	if err := s.store.Rename(code, name); errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, err)
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	run, err := s.store.Get(code)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

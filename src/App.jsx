@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { playClick, playTick, playToss } from "./sound.js";
 
 const SECONDS = 30;
 const RUN_KEY = "overlap-run";
+const NAME_KEY = "overlap-name";
+const HOLES = [
+  { tier: "deep", points: 100, label: "Deep cut" },
+  { tier: "uncommon", points: 60, label: "Uncommon" },
+  { tier: "familiar", points: 30, label: "Familiar" },
+  { tier: "obvious", points: 10, label: "Obvious" }
+];
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -29,6 +37,7 @@ export default function App() {
   const [board, setBoard] = useState([]);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [starting, setStarting] = useState(false);
   const shared = shareCode();
 
   async function loadBoard() {
@@ -37,6 +46,16 @@ export default function App() {
     setBoard(today.board);
     return today;
   }
+
+  useEffect(() => {
+    function onClick(event) {
+      const button = event.target.closest("button");
+      if (!button || button.disabled) return;
+      playClick();
+    }
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
 
   useEffect(() => {
     let cancel = false;
@@ -69,18 +88,35 @@ export default function App() {
     };
   }, [shared]);
 
-  async function start(event) {
-    event.preventDefault();
+  async function start() {
     setError("");
-    const name = String(new FormData(event.currentTarget).get("name") || "").trim();
+    setStarting(true);
     try {
       const created = await api("/api/runs", {
         method: "POST",
-        body: JSON.stringify({ name })
+        body: JSON.stringify({ name: localStorage.getItem(NAME_KEY) || "" })
       });
       sessionStorage.setItem(RUN_KEY, created.code);
       setRun(created);
       setPhase("answer");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function saveName(value) {
+    const name = value.trim();
+    if (!run || name === run.name || (name === "" && run.name === "Player")) return;
+    try {
+      const next = await api(`/api/runs/${run.code}/name`, {
+        method: "POST",
+        body: JSON.stringify({ name })
+      });
+      setRun(next);
+      localStorage.setItem(NAME_KEY, next.name === "Player" ? "" : next.name);
+      loadBoard().catch(() => {});
     } catch (err) {
       setError(err.message);
     }
@@ -136,36 +172,34 @@ export default function App() {
   }
 
   if (phase === "loading") {
-    return <main className="shell"><p className="lede">Loading today's overlap…</p></main>;
+    return <Frame><p className="lede">Loading today's overlap…</p></Frame>;
   }
   if (phase === "missing") {
     return (
-      <main className="shell setup">
-        <p className="mark">Overlap</p>
-        <h1>That score isn't here.</h1>
-        <a className="primary link" href="/">Play today</a>
-      </main>
+      <Frame>
+        <section className="stage home">
+          <p className="mark">Overlap</p>
+          <h1>That score isn't here.</h1>
+          <a className="primary link" href="/">Play today</a>
+        </section>
+      </Frame>
     );
   }
   if (phase === "home") {
     return (
-      <main className="shell setup">
-        <p className="mark">Overlap</p>
-        <h1>Two categories. One answer.</h1>
-        <p className="lede">
-          Seven prompts, thirty seconds each. Everyone gets the same pairs today.
-          Rarer answers score more. Play on your own, then send your score.
-        </p>
-        <form onSubmit={start} className="setup-form">
-          <label>
-            Your name
-            <input name="name" placeholder="Ada" autoComplete="nickname" maxLength={24} />
-          </label>
-          <button className="primary" type="submit">Begin</button>
-        </form>
-        {error && <p className="error">{error}</p>}
-        <Board day={day} board={board} />
-      </main>
+      <Frame>
+        <section className="stage home">
+          <p className="mark">Overlap</p>
+          <h1>Two categories. One answer.</h1>
+          <p className="lede">Seven prompts. Thirty seconds. Rarer answers fly farther.</p>
+          <HoleLegend />
+          <button className="start" type="button" onClick={start} disabled={starting}>
+            {starting ? "…" : "Play"}
+          </button>
+          {error && <p className="error">{error}</p>}
+          <Board day={day} board={board} />
+        </section>
+      </Frame>
     );
   }
 
@@ -173,7 +207,7 @@ export default function App() {
   const prompt = run.prompts[Math.min(round, run.prompts.length - 1)];
 
   return (
-    <main className="shell">
+    <Frame>
       <header className="bar">
         <p className="mark">Overlap</p>
         <p className="round">{phase === "results" ? "Score" : `Round ${round + 1} of ${run.prompts.length}`}</p>
@@ -181,16 +215,18 @@ export default function App() {
       </header>
 
       {phase === "answer" && (
-        <AnswerTurn
-          key={`${run.code}-${round}`}
-          prompt={prompt}
-          onSubmit={submit}
-        />
+        <section key={`${run.code}-${round}`} className="stage">
+          <AnswerTurn
+            prompt={prompt}
+            onSubmit={submit}
+          />
+        </section>
       )}
 
       {phase === "reveal" && (
-        <section className="reveal">
+        <section key={`reveal-${round}`} className="stage reveal">
           <Categories prompt={run.prompts[run.answers[run.answers.length - 1].round]} />
+          <Alley land={landOf(run.answers[run.answers.length - 1])} />
           <ResultCard side={run.answers[run.answers.length - 1]} />
           <button className="primary" type="button" onClick={continueRun}>
             {run.done ? "See your score" : "Next round"}
@@ -199,17 +235,30 @@ export default function App() {
       )}
 
       {phase === "results" && (
-        <section className="reveal">
+        <section className="stage reveal">
           <p className="kicker">{run.done ? run.day : "In progress"}</p>
           <h1>{run.score}</h1>
-          <p className="lede">{run.name}</p>
+          {!shared && run.done ? (
+            <input
+              className="name-line"
+              aria-label="Your name"
+              maxLength={24}
+              placeholder="Add your name"
+              defaultValue={run.name === "Player" ? "" : run.name}
+              onBlur={(event) => saveName(event.target.value)}
+            />
+          ) : (
+            <p className="lede">{run.name}</p>
+          )}
           <ol className="log">
             {run.answers.map((answer) => (
               <li key={answer.round}>
                 <span>Round {answer.round + 1}</span>
                 <span>{answer.a} × {answer.b}</span>
                 <span>{answer.canonical || answer.raw || "—"}</span>
-                <span>{answer.points}</span>
+                <span className={`hole-pill pill-${answer.recognized ? answer.tier : "miss"}`}>
+                  {answer.recognized ? answer.points : "Short"}
+                </span>
               </li>
             ))}
           </ol>
@@ -221,7 +270,16 @@ export default function App() {
           {!shared && <Board day={day || run.day} board={board} />}
         </section>
       )}
-    </main>
+    </Frame>
+  );
+}
+
+function Frame({ children }) {
+  return (
+    <>
+      <div className="arcade" aria-hidden="true" />
+      <main className="shell">{children}</main>
+    </>
   );
 }
 
@@ -268,9 +326,15 @@ function AnswerTurn({ prompt, onSubmit }) {
 
   useEffect(() => {
     const end = Date.now() + SECONDS * 1000;
+    let shown = SECONDS;
     const id = window.setInterval(() => {
       const remain = Math.max(0, end - Date.now());
-      setLeft(Math.ceil(remain / 1000));
+      const next = Math.ceil(remain / 1000);
+      setLeft(next);
+      if (!done.current && next !== shown) {
+        shown = next;
+        if (next < SECONDS) playTick(next <= 5);
+      }
       if (remain <= 0 && !done.current) {
         done.current = true;
         setBusy(true);
@@ -304,9 +368,10 @@ function AnswerTurn({ prompt, onSubmit }) {
         <p className={left <= 5 ? "clock low" : "clock"} aria-live="polite">{left}s</p>
       </div>
       <div className="timer" aria-hidden="true">
-        <span style={{ transform: `scaleX(${left / SECONDS})` }} />
+        <span />
       </div>
       <Categories prompt={prompt} />
+      <Alley land="aim" />
       <form onSubmit={send}>
         <label className="sr-only" htmlFor="answer">Your answer</label>
         <input
@@ -359,10 +424,63 @@ function ResultCard({ side }) {
 }
 
 function tierLabel(tier) {
-  return { obvious: "Obvious", familiar: "Familiar", uncommon: "Uncommon", deep: "Deep cut" }[tier] || tier;
+  return HOLES.find((hole) => hole.tier === tier)?.label || tier;
+}
+
+function landOf(side) {
+  return side.recognized ? side.tier : "miss";
+}
+
+function HoleLegend() {
+  const nearToFar = [...HOLES].reverse();
+  return (
+    <div className="legend">
+      {nearToFar.map((hole) => (
+        <div key={hole.tier} className={`ring ring-${hole.tier}`}>
+          <strong>{hole.points}</strong>
+          <span>{hole.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Alley({ land }) {
+  const tossed = useRef(false);
+  useEffect(() => {
+    if (land === "aim" || tossed.current) return;
+    tossed.current = true;
+    playToss(land);
+  }, [land]);
+
+  const hole = HOLES.find((item) => item.tier === land);
+  const note = land === "aim"
+    ? "The near hole is the obvious answer. The far hole is the one almost nobody says."
+    : land === "miss"
+      ? "Short of the board."
+      : `${hole.label} · ${hole.points}`;
+  return (
+    <div className={land === "aim" ? "alley" : "alley tossed"} data-land={land}>
+      <p className="sr-only">{note}</p>
+      <div className="lane" aria-hidden="true">
+        <div className="strip">
+          {HOLES.map((item) => (
+            <div key={item.tier} className={`hole hole-${item.tier}${land === item.tier ? " hit" : ""}`}>
+              <span>{item.points}</span>
+            </div>
+          ))}
+          <div className="flight">
+            <span className="shadow" />
+            <span className="bag" />
+          </div>
+        </div>
+      </div>
+      <p className="alley-note">{note}</p>
+    </div>
+  );
 }
 
 function scoreText(run) {
-  const lines = run.answers.map((answer) => `${answer.round + 1}. ${answer.canonical || answer.raw || "—"} · ${answer.points}`);
-  return `Overlap ${run.day}\n${run.name} · ${run.score}\n${lines.join("\n")}\n${window.location.origin}/s/${run.code}`;
+  const depths = run.answers.map((answer) => (answer.recognized ? String(answer.points) : "·")).join("  ");
+  return `Overlap ${run.day}\n${run.name} · ${run.score}\n${depths}`;
 }

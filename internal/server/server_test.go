@@ -49,9 +49,14 @@ func TestSoloRun(t *testing.T) {
 		t.Fatalf("miss should include examples: %+v", first)
 	}
 
+	renamed := post(t, handler, "/api/runs/"+code+"/name", `{"name":"Ada"}`, http.StatusOK)
+	if renamed["name"] != "Ada" {
+		t.Fatalf("rename: %+v", renamed["name"])
+	}
+
 	today := get(t, handler, "/api/today")
 	board := today["board"].([]any)
-	if len(board) != 1 || board[0].(map[string]any)["name"] != "Lexi" {
+	if len(board) != 1 || board[0].(map[string]any)["name"] != "Ada" {
 		t.Fatalf("board: %+v", today)
 	}
 
